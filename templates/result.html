@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Hasil Analisa - {{ filename }}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="container">
+    <nav class="navbar">
+      <a href="{{ url_for('index') }}">Analisa Baru</a>
+      <a href="{{ url_for('view_history_list') }}">Riwayat</a>
+      <span class="spacer"></span>
+      <span>{{ current_user.username }}</span>
+      <a href="{{ url_for('logout') }}">Logout</a>
+    </nav>
+
+    <h1>Hasil Analisa: {{ filename }}</h1>
+    <p class="subtitle">Dianalisa pada {{ analyzed_at }}</p>
+
+    <div class="export-buttons">
+      <a href="{{ url_for('export_pdf', history_id=history_id) }}" class="btn-export">📄 Export PDF</a>
+      <a href="{{ url_for('export_json', history_id=history_id) }}" class="btn-export">🗂 Export JSON</a>
+    </div>
+
+    {% if missing_keys %}
+      <div class="flash">
+        API key belum diisi untuk: {{ missing_keys|join(', ') }}. Beberapa hasil enrichment mungkin kosong.
+      </div>
+    {% endif %}
+
+    <div class="verdict-box verdict-{{ 'high' if risk.score >= 60 else ('medium' if risk.score >= 30 else ('low' if risk.score > 0 else 'clean')) }}">
+      <h2>{{ risk.verdict }}</h2>
+      <p>Risk Score: <strong>{{ risk.score }} / 100</strong></p>
+      {% if risk.reasons %}
+        <ul>
+          {% for reason in risk.reasons %}<li>{{ reason }}</li>{% endfor %}
+        </ul>
+      {% endif %}
+    </div>
+
+    <section class="card">
+      <h2>Informasi Email</h2>
+      <table>
+        <tr><th>Subject</th><td>{{ parsed.subject }}</td></tr>
+        <tr><th>From</th><td>{{ parsed.from }}</td></tr>
+        <tr><th>To</th><td>{{ parsed.to }}</td></tr>
+        <tr><th>Reply-To</th><td>{{ parsed.reply_to }}</td></tr>
+        <tr><th>Date</th><td>{{ parsed.date }}</td></tr>
+        <tr><th>Message-ID</th><td>{{ parsed.message_id }}</td></tr>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>Header Authentication (SPF / DKIM / DMARC)</h2>
+      <table>
+        <tr><th>SPF</th><td>{{ header_result.authentication.spf }}</td></tr>
+        <tr><th>DKIM</th><td>{{ header_result.authentication.dkim }}</td></tr>
+        <tr><th>DMARC</th><td>{{ header_result.authentication.dmarc }}</td></tr>
+      </table>
+      <h3>Sender Mismatch</h3>
+      {% if header_result.sender_mismatch.mismatches %}
+        <ul>{% for m in header_result.sender_mismatch.mismatches %}<li>{{ m }}</li>{% endfor %}</ul>
+      {% else %}
+        <p>Tidak ada mismatch terdeteksi.</p>
+      {% endif %}
+      <p>Jumlah hop Received: {{ header_result.received_chain.hop_count }}, dugaan IP asal: {{ header_result.received_chain.originating_ip_guess or '-' }}</p>
+    </section>
+
+    <section class="card">
+      <h2>IOC yang Ditemukan</h2>
+      <h3>URLs ({{ iocs.urls|length }})</h3>
+      <ul>{% for u in iocs.urls %}<li>{{ u }}</li>{% else %}<li>-</li>{% endfor %}</ul>
+      <h3>IPs ({{ iocs.ips|length }})</h3>
+      <ul>{% for ip in iocs.ips %}<li>{{ ip }}</li>{% else %}<li>-</li>{% endfor %}</ul>
+      <h3>Domains ({{ iocs.domains|length }})</h3>
+      <ul>{% for d in iocs.domains %}<li>{{ d }}</li>{% else %}<li>-</li>{% endfor %}</ul>
+    </section>
+
+    <section class="card">
+      <h2>Hasil VirusTotal</h2>
+      <h3>URL</h3>
+      <table>
+        <tr><th>URL</th><th>Malicious</th><th>Suspicious</th></tr>
+        {% for r in enrichment.vt_urls %}
+        <tr><td>{{ r.target }}</td><td>{{ r.malicious if r.found else 'N/A' }}</td><td>{{ r.suspicious if r.found else 'N/A' }}</td></tr>
+        {% else %}<tr><td colspan="3">-</td></tr>{% endfor %}
+      </table>
+      <h3>IP</h3>
+      <table>
+        <tr><th>IP</th><th>Malicious</th><th>Country</th></tr>
+        {% for r in enrichment.vt_ips %}
+        <tr><td>{{ r.target }}</td><td>{{ r.malicious if r.found else 'N/A' }}</td><td>{{ r.country if r.found else '-' }}</td></tr>
+        {% else %}<tr><td colspan="3">-</td></tr>{% endfor %}
+      </table>
+      <h3>Domain</h3>
+      <table>
+        <tr><th>Domain</th><th>Malicious</th><th>Reputation</th></tr>
+        {% for r in enrichment.vt_domains %}
+        <tr><td>{{ r.target }}</td><td>{{ r.malicious if r.found else 'N/A' }}</td><td>{{ r.reputation if r.found else '-' }}</td></tr>
+        {% else %}<tr><td colspan="3">-</td></tr>{% endfor %}
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>Hasil AbuseIPDB</h2>
+      <table>
+        <tr><th>IP</th><th>Confidence Score</th><th>Total Reports</th><th>ISP</th></tr>
+        {% for r in enrichment.abuseipdb_ips %}
+        <tr><td>{{ r.target }}</td><td>{{ r.abuse_confidence_score if r.found else 'N/A' }}</td><td>{{ r.total_reports if r.found else '-' }}</td><td>{{ r.isp if r.found else '-' }}</td></tr>
+        {% else %}<tr><td colspan="4">-</td></tr>{% endfor %}
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>Hasil URLhaus</h2>
+      <table>
+        <tr><th>URL</th><th>Status</th><th>Threat</th><th>Tags</th></tr>
+        {% for r in enrichment.urlhaus_urls %}
+        <tr><td>{{ r.target }}</td><td>{{ r.url_status if r.found else 'Tidak ditemukan' }}</td><td>{{ r.threat if r.found else '-' }}</td><td>{{ r.tags|join(', ') if r.found else '-' }}</td></tr>
+        {% else %}<tr><td colspan="4">-</td></tr>{% endfor %}
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>Hasil EmailRep (Reputasi Pengirim)</h2>
+      <table>
+        <tr><th>Email</th><th>Reputation</th><th>Suspicious</th><th>Malicious Activity</th></tr>
+        {% for r in enrichment.emailrep_senders %}
+        <tr><td>{{ r.target }}</td><td>{{ r.reputation if r.found else 'N/A' }}</td><td>{{ r.suspicious if r.found else '-' }}</td><td>{{ r.malicious_activity if r.found else '-' }}</td></tr>
+        {% else %}<tr><td colspan="4">-</td></tr>{% endfor %}
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>Hasil Scan YARA (Attachment)</h2>
+      {% if yara_results %}
+        {% for fname, matches in yara_results.items() %}
+        <h3>{{ fname }}</h3>
+        <table>
+          <tr><th>Rule</th><th>Severity</th><th>Description</th></tr>
+          {% for m in matches %}
+          <tr><td>{{ m.rule }}</td><td>{{ m.severity }}</td><td>{{ m.description }}</td></tr>
+          {% endfor %}
+        </table>
+        {% endfor %}
+      {% else %}
+        <p>Tidak ada match YARA pada attachment.</p>
+      {% endif %}
+    </section>
+
+    <section class="card">
+      <h2>Hasil Scan Macro Office (oletools)</h2>
+      {% if oletools_results %}
+        {% for fname, res in oletools_results.items() %}
+        <h3>{{ fname }}</h3>
+        {% if not res.scanned %}
+          <p>{{ res.reason }}</p>
+        {% else %}
+          <p>Has macros: <strong>{{ res.has_macros }}</strong></p>
+          {% if res.autoexec_keywords %}
+          <p>AutoExec keywords:</p>
+          <ul>{% for kw in res.autoexec_keywords %}<li>{{ kw.keyword }} — {{ kw.description }}</li>{% endfor %}</ul>
+          {% endif %}
+          {% if res.suspicious_keywords %}
+          <p>Suspicious keywords:</p>
+          <ul>{% for kw in res.suspicious_keywords %}<li>{{ kw.keyword }} — {{ kw.description }}</li>{% endfor %}</ul>
+          {% endif %}
+        {% endif %}
+        {% endfor %}
+      {% else %}
+        <p>Tidak ada attachment Office (.doc/.xls/.ppt/dst) yang discan.</p>
+      {% endif %}
+    </section>
+
+    <section class="card">
+      <h2>Attachment</h2>
+      <table>
+        <tr><th>Filename</th><th>Content Type</th><th>Size (bytes)</th><th>SHA256</th></tr>
+        {% for a in parsed.attachments %}
+        <tr><td>{{ a.filename }}</td><td>{{ a.content_type }}</td><td>{{ a.size_bytes }}</td><td class="hash">{{ a.sha256 }}</td></tr>
+        {% else %}<tr><td colspan="4">Tidak ada attachment</td></tr>{% endfor %}
+      </table>
+      {% if enrichment.vt_hashes %}
+      <h3>Reputasi Hash di VirusTotal</h3>
+      <table>
+        <tr><th>Hash</th><th>Malicious</th><th>Type</th></tr>
+        {% for r in enrichment.vt_hashes %}
+        <tr><td class="hash">{{ r.target }}</td><td>{{ r.malicious if r.found else 'Tidak ditemukan' }}</td><td>{{ r.type_description if r.found else '-' }}</td></tr>
+        {% endfor %}
+      </table>
+      {% endif %}
+    </section>
+  </div>
+</body>
+</html>

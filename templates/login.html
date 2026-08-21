@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Login - Phishing Email Analyzer</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="container narrow">
+    <h1>🎣 Login</h1>
+
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}
+        <div class="flash">{% for msg in messages %}<p>{{ msg }}</p>{% endfor %}</div>
+      {% endif %}
+    {% endwith %}
+
+    <form method="post" class="auth-form">
+      <label>Username</label>
+      <input type="text" name="username" required autofocus>
+      <label>Password</label>
+      <input type="password" name="password" required>
+      <button type="submit">Login</button>
+    </form>
+
+    <p class="auth-switch">Belum punya akun? <a href="{{ url_for('register') }}">Daftar</a></p>
+  </div>
+</body>
+</html>

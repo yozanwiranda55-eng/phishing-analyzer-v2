@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Phishing Email Analyzer</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="container">
+    <nav class="navbar">
+      <a href="{{ url_for('index') }}" class="active">Analisa Baru</a>
+      <a href="{{ url_for('view_history_list') }}">Riwayat</a>
+      <span class="spacer"></span>
+      <span>{{ current_user.username }}</span>
+      <a href="{{ url_for('logout') }}">Logout</a>
+    </nav>
+
+    <h1>🎣 Phishing Email Analyzer</h1>
+    <p class="subtitle">Upload file .eml untuk dianalisa header, IOC, attachment, dan reputasinya.</p>
+
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}
+        <div class="flash">
+          {% for msg in messages %}<p>{{ msg }}</p>{% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <form action="{{ url_for('analyze') }}" method="post" enctype="multipart/form-data" class="upload-form">
+      <input type="file" name="eml_file" accept=".eml" required>
+      <button type="submit">Analisa Email</button>
+    </form>
+
+    <div class="info-box">
+      <strong>Sumber analisa yang digunakan:</strong>
+      <ul>
+        <li>Parsing header &amp; body (mail-parser)</li>
+        <li>Validasi SPF / DKIM / DMARC dari Authentication-Results</li>
+        <li>Ekstraksi IOC: URL, IP, domain, email</li>
+        <li>VirusTotal, AbuseIPDB, URLhaus, EmailRep.io (dengan caching &amp; rate limit)</li>
+        <li>YARA scan attachment (pattern mencurigakan)</li>
+        <li>oletools scan macro Office (.doc/.xls/.ppt)</li>
+      </ul>
+    </div>
+  </div>
+</body>
+</html>

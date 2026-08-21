@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Riwayat Analisa</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="container">
+    <nav class="navbar">
+      <a href="{{ url_for('index') }}">Analisa Baru</a>
+      <a href="{{ url_for('view_history_list') }}" class="active">Riwayat</a>
+      <span class="spacer"></span>
+      <span>{{ current_user.username }}</span>
+      <a href="{{ url_for('logout') }}">Logout</a>
+    </nav>
+
+    <h1>Riwayat Analisa</h1>
+
+    {% if histories %}
+    <table class="card-table">
+      <tr><th>Waktu</th><th>Filename</th><th>Risk Score</th><th>Verdict</th><th>Aksi</th></tr>
+      {% for h in histories %}
+      <tr>
+        <td>{{ h.analyzed_at.strftime('%Y-%m-%d %H:%M') }}</td>
+        <td>{{ h.filename }}</td>
+        <td>{{ h.risk_score }}/100</td>
+        <td>{{ h.verdict }}</td>
+        <td>
+          <a href="{{ url_for('view_history_detail', history_id=h.id) }}">Lihat</a> |
+          <a href="{{ url_for('export_pdf', history_id=h.id) }}">PDF</a> |
+          <a href="{{ url_for('export_json', history_id=h.id) }}">JSON</a>
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}
+    <p>Belum ada riwayat analisa. <a href="{{ url_for('index') }}">Analisa email pertamamu</a>.</p>
+    {% endif %}
+  </div>
+</body>
+</html>
